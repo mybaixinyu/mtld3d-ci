@@ -1,0 +1,61 @@
+name: bundle
+
+# Builds a production-profile mtld3d bundle (the same `make bundle` the upstream
+# `release` job runs) from any commit of athei/mtld3d, without a fork and
+# without a tag. Manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: athei/mtld3d branch, tag or commit to build
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+# Pins copied from athei/mtld3d's ci.yml at the commit being built. The
+# `prepare` action reads them from the environment; keep them in step with the
+# ref you build.
+env:
+  WINE_RELEASE: cx-26.3.0-5
+  RUST_STABLE: 1.98.1
+  RUST_NIGHTLY: nightly-2026-08-18
+  CARGO_TOOLS: xwin@0.10.0
+  NEXTEST_VERSION: 0.9.143
+
+jobs:
+  bundle:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      # Full history and tags: BUILD_ID is `git describe --tags --always`, and
+      # every binary is stamped with it.
+      - uses: actions/checkout@v5
+        with:
+          repository: athei/mtld3d
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: ./.github/actions/prepare
+        with:
+          pe: 'true'
+          wine-release: ${{ env.WINE_RELEASE }}
+      - name: bundle
+        run: make bundle
+      - name: Record the build
+        run: |
+          {
+            echo "ref: ${{ inputs.ref }}"
+            echo "commit: $(git rev-parse HEAD)"
+            echo "describe: $(git describe --tags --always)"
+          } | tee windows/target/BUILD-INFO.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mtld3d-bundle
+          path: |
+            windows/target/mtld3d.tar.xz
+            windows/target/mtld3d-debug.tar.xz
+            windows/target/BUILD-INFO.txt
+          retention-days: 14
+          if-no-files-found: error
