@@ -1,0 +1,35 @@
+From a14a7a763f98902ef735f1474a2742fbb49007f6 Mon Sep 17 00:00:00 2001
+From: mtld3d-ci <mtld3d-ci@users.noreply.github.com>
+Date: Wed, 21 Oct 2026 15:53:19 +0800
+Subject: [PATCH] Compile vertex shaders with Safe math again (diagnostic)
+
+---
+ unix/unix/src/metal/shader.rs | 15 +++++++--------
+ 1 file changed, 7 insertions(+), 8 deletions(-)
+
+diff --git a/unix/unix/src/metal/shader.rs b/unix/unix/src/metal/shader.rs
+index d8b5496..2b2bdc8 100644
+--- a/unix/unix/src/metal/shader.rs
++++ b/unix/unix/src/metal/shader.rs
+@@ -44,14 +44,13 @@ pub fn compile_shader_library(
+     // It keeps the position identical across pipelines that compute it the
+     // same way, such as a depth prepass and the pass that tests against it.
+     options.setPreserveInvariance(true);
+-    // Fast for both stages. With `preserveInvariance`, Fast only adds the
+-    // per-op nnan, ninf, nsz, arcp and afn flags in the frontend and leaves
+-    // reassociation and contraction to the backend under the invariance
+-    // contract (the `invariance-late-*` function attributes), so
+-    // `[[position, invariant]]` holds and the vertex stage needs no Safe
+-    // mode. Pinned explicitly rather than relying on the language-version
+-    // default (Fast for MSL 3.1 and older, Relaxed from 3.2).
+-    options.setMathMode(MTLMathMode::Fast);
++    // Diagnostic build: vertex shaders back on Safe, as before #1158, pixel
++    // shaders Fast. Every vertex entry is `mtld3d_vs_*` (CachedKind::entry_name).
++    options.setMathMode(if entry.starts_with("mtld3d_vs_") {
++        MTLMathMode::Safe
++    } else {
++        MTLMathMode::Fast
++    });
+     drop(preparation);
+     let compile = mtld3d_shared::perf::NanosSetTimer::start(&raw mut timings.library_ns);
+     let compiled = device.newLibraryWithSource_options_error(&source, Some(&options));

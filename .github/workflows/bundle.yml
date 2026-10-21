@@ -2,7 +2,8 @@ name: bundle
 
 # Builds a production-profile mtld3d bundle (the same `make bundle` the upstream
 # `release` job runs) from any commit of athei/mtld3d, without a fork and
-# without a tag. Manual only.
+# without a tag, optionally with one of this repository's patch sets on top.
+# Manual only.
 on:
   workflow_dispatch:
     inputs:
@@ -10,19 +11,26 @@ on:
         description: athei/mtld3d branch, tag or commit to build
         default: main
         type: string
+      patches:
+        description: Directory under patches/ whose patches are committed on top (empty for none)
+        default: ''
+        type: string
 
 permissions:
   contents: read
 
-# Pins copied from athei/mtld3d's ci.yml at the commit being built. The
-# `prepare` action reads them from the environment; keep them in step with the
-# ref you build.
+# Pins copied from athei/mtld3d's ci.yml at v0.14.1, and the `prepare` inputs
+# its `release` job passes; keep both in step with the ref you build. On
+# macos-26 the arm64 Wine puts the Makefile in its arm64 mode, which builds
+# the i686, x86_64 and ARM64X builds and both unix `.so` builds.
 env:
-  WINE_RELEASE: cx-26.3.0-5
-  RUST_STABLE: 1.98.1
-  RUST_NIGHTLY: nightly-2026-08-18
+  WINE_RELEASE_X86_64: cx-26.3.0-7
+  WINE_RELEASE_ARM64: arm64-11.19-2
+  LLVM_MINGW_RELEASE: '20261006'
+  RUST_STABLE: 1.99.0
+  RUST_NIGHTLY: nightly-2026-10-11
   CARGO_TOOLS: xwin@0.10.0
-  NEXTEST_VERSION: 0.9.143
+  NEXTEST_VERSION: 0.9.148
 
 jobs:
   bundle:
@@ -37,16 +45,38 @@ jobs:
           ref: ${{ inputs.ref }}
           fetch-depth: 0
           fetch-tags: true
+      - uses: actions/checkout@v5
+        if: inputs.patches != ''
+        with:
+          path: ci
+      # Committed, not applied: the stamp is `git describe` without `--dirty`,
+      # so an uncommitted change would carry the stamp of the ref it changes.
+      - name: Commit the patches
+        if: inputs.patches != ''
+        env:
+          PATCHES: ${{ inputs.patches }}
+        run: |
+          ls ci/patches/"$PATCHES"/*.patch
+          git -c user.name=mtld3d-ci -c user.email=mtld3d-ci@users.noreply.github.com am ci/patches/"$PATCHES"/*.patch
+          rm -rf ci
+          git describe --tags --always
       - uses: ./.github/actions/prepare
         with:
           pe: 'true'
-          wine-release: ${{ env.WINE_RELEASE }}
+          wine: arm64
+          wine-release-arm64: ${{ env.WINE_RELEASE_ARM64 }}
+          wine-release-x86_64: ${{ env.WINE_RELEASE_X86_64 }}
+          llvm-mingw-release: ${{ env.LLVM_MINGW_RELEASE }}
       - name: bundle
         run: make bundle
       - name: Record the build
+        env:
+          REF: ${{ inputs.ref }}
+          PATCHES: ${{ inputs.patches }}
         run: |
           {
-            echo "ref: ${{ inputs.ref }}"
+            echo "ref: $REF"
+            echo "patches: ${PATCHES:-none}"
             echo "commit: $(git rev-parse HEAD)"
             echo "describe: $(git describe --tags --always)"
           } | tee windows/target/BUILD-INFO.txt
