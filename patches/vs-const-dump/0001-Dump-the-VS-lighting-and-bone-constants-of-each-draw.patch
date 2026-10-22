@@ -1,0 +1,40 @@
+From 5eccbe95bca04ccaa6c2ca0bc71c3d6e633e0043 Mon Sep 17 00:00:00 2001
+From: mtld3d-ci <mtld3d-ci@users.noreply.github.com>
+Date: Thu, 22 Oct 2026 09:37:56 +0800
+Subject: [PATCH] Dump the VS lighting and bone constants of each draw
+ (diagnostic)
+
+---
+ windows/d3d9/src/device/frame_dump.rs | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/windows/d3d9/src/device/frame_dump.rs b/windows/d3d9/src/device/frame_dump.rs
+index c9912b0..515c839 100644
+--- a/windows/d3d9/src/device/frame_dump.rs
++++ b/windows/d3d9/src/device/frame_dump.rs
+@@ -343,6 +343,22 @@ impl DeviceInner {
+             rs(D3DRS_SCISSORTESTENABLE),
+             textures.trim_start(),
+         );
++        // Diagnostic: the VS constants WoW's M2 shaders light and place a draw
++        // with (light c10-c12, colour c28-c29, first bone rows c31-c33).
++        let vc = self.shader_bindings().vs_constants_copy();
++        info!(
++            target: LOG_TARGET,
++            "[dump] draw {seq} vsc: c2={:?} c10={:?} c11={:?} c12={:?} c28={:?} c29={:?} c31={:?} c32={:?} c33={:?}",
++            vc[2],
++            vc[10],
++            vc[11],
++            vc[12],
++            vc[28],
++            vc[29],
++            vc[31],
++            vc[32],
++            vc[33]
++        );
+         // Draws that fetch raw depth reconstruct positions from shared PS
+         // constants (screen scale, linearization); print the window those
+         // shaders read so wrong uploads are visible next to the draw.
+-- 
+2.56.0
+
