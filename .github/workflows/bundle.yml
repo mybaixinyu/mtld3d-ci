@@ -19,15 +19,14 @@ on:
 permissions:
   contents: read
 
-# Pins copied from athei/mtld3d's ci.yml at e0bd6f2a25, and the `prepare` inputs
+# Pins copied from athei/mtld3d's ci.yml at 5858d19c94, and the `prepare` inputs
 # its `build` job passes; keep both in step with the ref you build. On
 # macos-26 the arm64 Wine puts the Makefile in its arm64 mode, which builds
 # the i686 and ARM64X PE builds and the arm64 unix `.so`.
 env:
-  WINE_RELEASE_ARM64: v0.4.0
+  WINE_RELEASE: v0.4.0
   LLVM_MINGW_RELEASE: '20261117'
   RUST_STABLE: 1.100.1
-  CARGO_TOOLS: xwin@0.10.0
   NEXTEST_VERSION: 0.9.148
 
 jobs:
@@ -61,8 +60,6 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           pe: 'true'
-          wine-release-arm64: ${{ env.WINE_RELEASE_ARM64 }}
-          llvm-mingw-release: ${{ env.LLVM_MINGW_RELEASE }}
       - name: bundle
         run: make bundle
       - name: Record the build
